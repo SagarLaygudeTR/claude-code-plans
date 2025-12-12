@@ -1,6 +1,5 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, utilityProcess } = require('electron');
 const path = require('path');
-const { spawn } = require('child_process');
 
 const isDev = process.env.NODE_ENV === 'development';
 let mainWindow;
@@ -45,24 +44,33 @@ function startNextServer() {
       return;
     }
 
-    // Production: start Next.js server from the packaged app
+    // Production: run Next.js standalone server directly
     const isPackaged = app.isPackaged;
-    const serverPath = isPackaged
-      ? path.join(process.resourcesPath, 'app')
-      : path.join(__dirname, '..');
+    // asar is disabled, so files are in the app folder
+    const basePath = isPackaged
+      ? path.join(process.resourcesPath, 'app', '.next', 'standalone')
+      : path.join(__dirname, '..', '.next', 'standalone');
 
-    const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    const serverPath = path.join(basePath, 'server.js');
 
-    nextServer = spawn(npmCmd, ['run', 'start'], {
-      cwd: serverPath,
-      shell: true,
-      env: { ...process.env, PORT: '3090' },
+    // Set required env vars for standalone server
+    const env = {
+      ...process.env,
+      PORT: '3090',
+      HOSTNAME: 'localhost',
+    };
+
+    // Use Electron's utilityProcess to run the server
+    nextServer = utilityProcess.fork(serverPath, [], {
+      cwd: basePath,
+      env,
+      stdio: 'pipe',
     });
 
     nextServer.stdout.on('data', (data) => {
       const output = data.toString();
       console.log(`Next.js: ${output}`);
-      if (output.includes('Ready') || output.includes('started server')) {
+      if (output.includes('Ready') || output.includes('started server') || output.includes('Listening')) {
         resolve();
       }
     });
@@ -71,13 +79,43 @@ function startNextServer() {
       console.error(`Next.js error: ${data}`);
     });
 
-    nextServer.on('error', (err) => {
-      console.error('Failed to start Next.js server:', err);
-      reject(err);
+    nextServer.on('spawn', () => {
+      console.log('Next.js server process spawned');
     });
 
-    // Fallback: resolve after timeout in case "Ready" message is missed
-    setTimeout(resolve, 8000);
+    nextServer.on('exit', (code) => {
+      console.log(`Next.js server exited with code ${code}`);
+    });
+
+    // Active polling - much faster than waiting for stdout
+    const pollServer = async () => {
+      const http = require('http');
+      for (let i = 0; i < 50; i++) {  // 50 attempts = 5 seconds max
+        try {
+          await new Promise((res, rej) => {
+            const req = http.get('http://localhost:3090', (response) => {
+              if (response.statusCode === 200 || response.statusCode === 304) {
+                res(true);
+              } else {
+                rej(new Error('Not ready'));
+              }
+            });
+            req.on('error', rej);
+            req.setTimeout(100, () => { req.destroy(); rej(new Error('timeout')); });
+          });
+          console.log('Next.js server ready via polling');
+          resolve();
+          return;
+        } catch {
+          await new Promise(r => setTimeout(r, 100));
+        }
+      }
+      console.log('Server polling timeout, proceeding anyway');
+      resolve();
+    };
+
+    // Start polling after a short delay to let server initialize
+    setTimeout(pollServer, 500);
   });
 }
 

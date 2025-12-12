@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "next dev -p 3090",
     "build": "next build",
+    "postbuild": "cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",
     "start": "next start -p 3090",
     "lint": "eslint",
     "electron:dev": "concurrently \"npm run dev\" \"wait-on http://localhost:3090 && NODE_ENV=development electron .\"",
@@ -27,12 +28,11 @@
     "directories": {
       "output": "dist-electron"
     },
+    "asar": false,
     "files": [
       "electron/**/*",
-      ".next/**/*",
-      "public/**/*",
-      "package.json",
-      "node_modules/**/*"
+      ".next/standalone/**/*",
+      "package.json"
     ],
     "mac": {
       "category": "public.app-category.developer-tools",

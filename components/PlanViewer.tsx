@@ -12,7 +12,7 @@ interface PlanViewerProps {
   content: string;
 }
 
-export function PlanViewer({ content }: PlanViewerProps) {
+export const PlanViewer = React.memo(function PlanViewer({ content }: PlanViewerProps) {
   const { resolvedMode } = useTheme();
   const codeStyle = resolvedMode === "dark" ? oneDark : oneLight;
 
@@ -55,4 +55,4 @@ export function PlanViewer({ content }: PlanViewerProps) {
       </ReactMarkdown>
     </div>
   );
-}
+});

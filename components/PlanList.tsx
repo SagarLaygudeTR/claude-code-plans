@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { PlanCard } from "./PlanCard";
 import { FilterInput } from "./FilterInput";
 import { Loader2, FolderOpen } from "lucide-react";
@@ -33,8 +33,11 @@ export function PlanList() {
     fetchPlans();
   }, []);
 
-  const filteredPlans = plans.filter((plan) =>
-    plan.name.toLowerCase().includes(filter.toLowerCase())
+  const filteredPlans = useMemo(
+    () => plans.filter((plan) =>
+      plan.name.toLowerCase().includes(filter.toLowerCase())
+    ),
+    [plans, filter]
   );
 
   if (loading) {

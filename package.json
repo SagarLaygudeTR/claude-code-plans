@@ -1,6 +1,6 @@
 {
   "name": "claude-code-plans",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "View and browse Claude Code plan files",
   "author": "Sagar Laygude",
   "license": "MIT",

@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { PlanViewer } from "@/components/PlanViewer";
 import { TableOfContents } from "@/components/TableOfContents";
-import { Loader2, ArrowLeft, Copy, Check, List, X } from "lucide-react";
+import { Loader2, ArrowLeft, Copy, Check, List, X, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { extractHeadings, buildHeadingTree, getAllHeadingIds, FlatHeading } from "@/lib/toc";
 
@@ -20,28 +20,34 @@ export default function PlanPage() {
   const [copied, setCopied] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [showMobileToc, setShowMobileToc] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchPlan = useCallback(async (isRefresh = false) => {
+    try {
+      if (isRefresh) {
+        setRefreshing(true);
+      }
+      const url = customPath
+        ? `/api/plan?path=${encodeURIComponent(customPath)}`
+        : `/api/plan?filename=${encodeURIComponent(filename)}`;
+
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error("Plan not found");
+      }
+      const data = await response.json();
+      setContent(data.content);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load plan");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [customPath, filename]);
 
   useEffect(() => {
-    async function fetchPlan() {
-      try {
-        const url = customPath
-          ? `/api/plan?path=${encodeURIComponent(customPath)}`
-          : `/api/plan?filename=${encodeURIComponent(filename)}`;
-
-        const response = await fetch(url);
-        if (!response.ok) {
-          throw new Error("Plan not found");
-        }
-        const data = await response.json();
-        setContent(data.content);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load plan");
-      } finally {
-        setLoading(false);
-      }
-    }
     fetchPlan();
-  }, [filename, customPath]);
+  }, [fetchPlan]);
 
   // Extract headings and build TOC tree
   const headings = useMemo((): FlatHeading[] => {
@@ -111,6 +117,10 @@ export default function PlanPage() {
     setTimeout(() => setCopied(false), 2000);
   }, [customPath, filename]);
 
+  const handleRefresh = useCallback(() => {
+    fetchPlan(true);
+  }, [fetchPlan]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -175,6 +185,14 @@ export default function PlanPage() {
             ) : (
               <Copy className="w-4 h-4" />
             )}
+          </button>
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="p-2 rounded-lg hover:bg-accent transition-colors flex-shrink-0 disabled:opacity-50"
+            title="Refresh document"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
